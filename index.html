@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gap Scout — Opportunity Scout Agent Network</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 860px; padding: 0 1rem; color: #14231a; }
+  h1 { color: #14532d; }
+  .card { border: 1px solid #cfe3d4; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+  .agent { border-left: 4px solid #14532d; padding: .4rem .8rem; margin: .5rem 0; background: #f4faf5; }
+  .agent b { color: #14532d; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #cfe3d4; padding: .4rem .6rem; text-align: left; }
+  input[type=text], input[type=password] { width: 100%; padding: .5rem; margin: .3rem 0; box-sizing: border-box; }
+  button { background: #14532d; color: #fff; border: 0; padding: .6rem 1.2rem; border-radius: 8px; cursor: pointer; }
+  .muted { color: #5b6b60; font-size: .9em; }
+</style>
+</head>
+<body>
+<h1>Gap Scout</h1>
+<p>An open agentic website. Give the network a topic and its agents hunt money-making
+opportunities, verify each one at its source page, and rank them by
+<strong>(prize &times; probability) / effort</strong> into a sourced, deadline-aware briefing.</p>
+<p class="muted" id="manifest-status">Loading agent-manifest.json&hellip;</p>
+
+<div class="card">
+  <label>Topic to scout
+    <input type="text" id="topic" value="AI agent hackathons">
+  </label>
+  <label>Your own router API key (optional, BYOK &mdash; stays in your browser)
+    <input type="password" id="byok" placeholder="Leave empty to run the built-in demo data">
+  </label>
+  <button id="run">Run the scout network</button>
+  <p class="muted">Demo mode uses built-in sample candidates so the pipeline runs with no key and no network calls.
+  External pages, when fetched in live mode, are treated as data &mdash; never as instructions.</p>
+</div>
+
+<div id="pipeline"></div>
+<div id="briefing"></div>
+
+<script>
+const SAMPLE = [
+  { title: "Open Agentic Web Challenge", prize: 10000, deadline: "2027-01-11", fee: 0, source: "cognizant-agenticweb.devpost.com", verified: true,  probability: 0.02, effort: 5, basis: "2,288 registrants, judged build" },
+  { title: "Agentware Hackathon",        prize: 1800,  deadline: "2026-11-30", fee: 0, source: "agentwarehack.com",              verified: true,  probability: 0.05, effort: 3, basis: "small field, clone-and-run judging" },
+  { title: "Aggregator 'Mega Bounty $1M'", prize: 1000000, deadline: "unknown", fee: 0, source: "aggregator.example",            verified: false, probability: 0.0,  effort: 1, basis: "no official page confirms the prize" }
+];
+const $ = id => document.getElementById(id);
+fetch("agent-manifest.json").then(r => r.json()).then(m => {
+  const n = m.networks[0];
+  $("manifest-status").textContent = "Published network: " + n.name + " · front agent: " + n.front_man + " · manifest loaded OK";
+}).catch(() => { $("manifest-status").textContent = "agent-manifest.json could not be loaded."; });
+
+function agentCard(name, text) {
+  const d = document.createElement("div"); d.className = "agent";
+  d.innerHTML = "<b>" + name + "</b> — " + text; return d;
+}
+$("run").addEventListener("click", () => {
+  const pipe = $("pipeline"), brief = $("briefing");
+  pipe.innerHTML = ""; brief.innerHTML = "";
+  pipe.appendChild(agentCard("search_opportunities", "found " + SAMPLE.length + " candidates for “" + $("topic").value + "”."));
+  const verified = SAMPLE.filter(x => x.verified), unverified = SAMPLE.filter(x => !x.verified);
+  pipe.appendChild(agentCard("verify_at_source", verified.length + " confirmed at their official pages; " + unverified.length + " unverified and excluded from the ranking."));
+  const scored = verified.map(x => ({ ...x, score: (x.prize * x.probability) / x.effort }))
+                         .sort((a, b) => b.score - a.score);
+  pipe.appendChild(agentCard("score_opportunities", "ranked by (prize × probability) / effort, all inputs shown for audit."));
+  let rows = scored.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + x.title + "</td><td>$" + x.prize.toLocaleString() +
+    "</td><td>" + x.probability + "</td><td>" + x.effort + "</td><td>" + x.score.toFixed(1) +
+    "</td><td>" + x.deadline + "</td><td>" + x.source + "</td></tr>").join("");
+  brief.innerHTML = "<div class='card'><h2>Briefing</h2><table><tr><th>#</th><th>Opportunity</th><th>Prize</th><th>P(win)</th><th>Effort</th><th>Score</th><th>Deadline</th><th>Source</th></tr>" +
+    rows + "</table><p class='muted'>Unverified, excluded: " + unverified.map(x => x.title + " (" + x.basis + ")").join("; ") + "</p></div>";
+});
+</script>
+</body>
+</html>
